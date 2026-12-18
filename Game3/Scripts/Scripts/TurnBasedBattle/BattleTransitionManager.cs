@@ -2,6 +2,13 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
+/// <summary>
+/// Moves the game between the overworld and a battle.
+/// Starting a battle: freezes everything, hides the player and the monster, loads
+/// BattleScene on top of the overworld and moves the battle stage to where the fight began.
+/// Ending a battle: unloads BattleScene, brings the overworld back and removes the monster if it lost.
+/// There is only one of these (a singleton you can reach with BattleTransitionManager.Instance).
+/// </summary>
 public class BattleTransitionManager : MonoBehaviour
 {
     public static BattleTransitionManager Instance { get; private set; }
@@ -12,10 +19,11 @@ public class BattleTransitionManager : MonoBehaviour
     [SerializeField] private string battleSceneName = "BattleScene";
     [SerializeField] private LayerMask groundLayer = ~0; // Set to your Terrain/Ground layer
 
-    private OverworldMonster activeMonster;
+    private OverworldMonster activeMonster; // the monster we're currently fighting
 
     void Awake()
     {
+        // Singleton: keep the first one, destroy any extras
         if (Instance == null)
         {
             Instance = this;
@@ -26,12 +34,14 @@ public class BattleTransitionManager : MonoBehaviour
         }
     }
 
+    // Called by OverworldMonster when it reaches (or is touched by) the player
     public void StartBattle(OverworldMonster monster)
     {
         activeMonster = monster;
         StartCoroutine(LoadBattleRoutine());
     }
 
+    // Called by BattleManager when the fight is over
     public void EndBattle(bool playerWon)
     {
         StartCoroutine(UnloadBattleRoutine(playerWon));
@@ -81,6 +91,7 @@ public class BattleTransitionManager : MonoBehaviour
         {
             if (playerWon)
             {
+                // Defeated monsters are removed (MonsterSpawner may respawn a new one later)
                 Destroy(activeMonster.gameObject);
             }
             else
@@ -107,6 +118,7 @@ public class BattleTransitionManager : MonoBehaviour
         }
     }
 
+    // Drop a unit straight down onto whatever ground is below it
     private void SnapToGround(Transform unitTransform)
     {
         Vector3 rayOrigin = unitTransform.position + Vector3.up * 10f;
