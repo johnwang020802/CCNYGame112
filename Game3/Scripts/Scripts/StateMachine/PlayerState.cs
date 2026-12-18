@@ -25,8 +25,11 @@ public class PlayerIdleState : PlayerState
     {
         if (player.Anim != null)
         {
-            player.Anim.SetFloat("Speed", 0f);
-            player.Anim.SetBool("IsGrounded", true);
+            player.Anim.SafeSetFloat("Speed", 0f);
+            player.Anim.SafeSetBool("IsMoving", false);
+            player.Anim.SafeSetBool("IsSprinting", false);
+            player.Anim.SafeSetBool("IsGrounded", true);
+            player.Anim.SafeResetTrigger("Jump");
         }
     }
 
@@ -54,7 +57,9 @@ public class PlayerMoveState : PlayerState
     {
         if (player.Anim != null)
         {
-            player.Anim.SetBool("IsGrounded", true);
+            player.Anim.SafeSetBool("IsGrounded", true);
+            player.Anim.SafeSetBool("IsMoving", true);
+            player.Anim.SafeResetTrigger("Jump");
         }
     }
 
@@ -78,7 +83,9 @@ public class PlayerMoveState : PlayerState
 
         if (player.Anim != null)
         {
-            player.Anim.SetFloat("Speed", player.IsSprinting ? 2f : 1f);
+            player.Anim.SafeSetFloat("Speed", player.IsSprinting ? 2f : 1f);
+            player.Anim.SafeSetBool("IsMoving", true);
+            player.Anim.SafeSetBool("IsSprinting", player.IsSprinting);
         }
     }
 }
@@ -97,7 +104,8 @@ public class PlayerAirState : PlayerState
 
         if (player.Anim != null)
         {
-            player.Anim.SetBool("IsGrounded", false);
+            player.Anim.SafeSetBool("IsGrounded", false);
+            player.Anim.SafeSetTrigger("Jump");
         }
     }
 
