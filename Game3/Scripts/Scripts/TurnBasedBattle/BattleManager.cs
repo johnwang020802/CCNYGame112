@@ -4,6 +4,19 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
+/// <summary>
+/// Runs a turn-based battle in BattleScene.
+///
+/// Turn order: the player picks an action (Attack / Defend / Heal, or a weapon special move),
+/// it plays out with animations and effects, then the enemy takes its turn. Repeat until
+/// someone's HP reaches 0. Winning returns to the overworld; losing shows the death screen.
+///
+/// The enemy watches the player's last few actions: repeatedly Defending triggers its
+/// Guard Breaker (ignores defense), repeatedly Healing triggers its Punishing Strike.
+///
+/// All on-screen text (HP line, current message, recent history, death screen) is built
+/// in code when the battle starts, so the scene only needs a Canvas.
+/// </summary>
 public class BattleManager : MonoBehaviour
 {
     [Header("Combatants")]
@@ -40,16 +53,18 @@ public class BattleManager : MonoBehaviour
     [Tooltip("How many recent battle messages to show under the latest one.")]
     [SerializeField] private int historyLines = 3;
 
-    private bool isPlayerTurn;
-    private bool battleEnded;
+    private bool isPlayerTurn;   // buttons only work while this is true
+    private bool battleEnded;    // stops everything once someone has won
 
     private readonly System.Collections.Generic.List<string> messageHistory = new System.Collections.Generic.List<string>();
     private TMP_Text historyText;
 
+    // The player's recent choices, used by the enemy to decide on a special move
     private enum PlayerAction { Attack, Defend, Heal, Special }
     private readonly System.Collections.Generic.List<PlayerAction> recentActions = new System.Collections.Generic.List<PlayerAction>();
     private GameObject deathScreen;
 
+    // Animation / effect helpers added to each fighter at runtime (see BattleAnimator.cs, BattleFX.cs)
     private BattleAnimator playerAnim;
     private BattleAnimator enemyAnim;
     private Camera battleCam;
@@ -68,12 +83,15 @@ public class BattleManager : MonoBehaviour
 
     void Start()
     {
+        // Free the mouse so the player can click the action buttons
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
 
+        // Replace the placeholder "Combatant" names with real ones
         if (player != null && (player.UnitName == "Combatant" || string.IsNullOrEmpty(player.UnitName))) player.SetName(playerDisplayName);
         if (enemy != null && (enemy.UnitName == "Combatant" || string.IsNullOrEmpty(enemy.UnitName))) enemy.SetName(enemyDisplayName);
 
+        // Give both fighters their battle animations (controllers live in Resources/Battle)
         playerAnim = BattleAnimator.Attach(player, "PlayerBattle");
         enemyAnim = BattleAnimator.Attach(enemy, "EnemyBattle");
         battleCam = FindBattleCamera();
@@ -84,6 +102,7 @@ public class BattleManager : MonoBehaviour
         StartCoroutine(IntroRoutine());
     }
 
+    // Keep the HP line at the top of the screen up to date every frame
     void Update()
     {
         if (hpText != null && player != null && enemy != null)
@@ -93,6 +112,7 @@ public class BattleManager : MonoBehaviour
         }
     }
 
+    // Short intro: announce the enemy, show the weapon bonus, then hand the turn to the player
     private IEnumerator IntroRoutine()
     {
         if (actionButtonsPanel != null) actionButtonsPanel.SetActive(false);
@@ -207,6 +227,7 @@ public class BattleManager : MonoBehaviour
         return text;
     }
 
+    // Only show the special move buttons for weapons the player has actually collected
     private void UpdateSpecialMoveButtons()
     {
         var inv = PlayerWeaponInventory.Instance;
@@ -219,6 +240,7 @@ public class BattleManager : MonoBehaviour
         if (staffSpecialButton != null) staffSpecialButton.gameObject.SetActive(hasStaff);
     }
 
+    // Hand control to the player: reset their defend, show a warning if the enemy is about to counter
     private void StartPlayerTurn()
     {
         if (battleEnded) return;
@@ -282,13 +304,16 @@ public class BattleManager : MonoBehaviour
         StartCoroutine(PlayerTurn(ArcaneSurgeMove()));
     }
 
+    // Buttons are ignored while a move is playing or after the battle is over
     private bool CanAct() => isPlayerTurn && !battleEnded;
 
+    // Special move strength grows with the number of weapons collected
     private int Buffed(int baseValue) =>
         PlayerWeaponInventory.Instance != null ? PlayerWeaponInventory.Instance.GetBuffedValue(baseValue) : baseValue;
 
     // --- Turn Flow ---
 
+    // Plays the chosen move, then either ends the battle (enemy defeated) or starts the enemy's turn
     private IEnumerator PlayerTurn(IEnumerator move)
     {
         isPlayerTurn = false;
@@ -544,6 +569,7 @@ public class BattleManager : MonoBehaviour
         StartPlayerTurn();
     }
 
+    // Death animation + dust puff for whoever just lost
     private IEnumerator DeathRoutine(BattleAnimator who, string message)
     {
         SetStatus(message);
@@ -555,12 +581,14 @@ public class BattleManager : MonoBehaviour
 
     // --- Helpers ---
 
+    // Remember where both fighters stand so lunges/leaps can return to the right spot
     private void MarkHomes()
     {
         if (playerAnim != null) playerAnim.MarkHome();
         if (enemyAnim != null) enemyAnim.MarkHome();
     }
 
+    // Floating damage / heal number above a fighter (offset is in screen-ish units: x = right, y = up)
     private void ShowNumber(BattleAnimator who, string text, Color color, float size = 46f, Vector3 offset = default)
     {
         if (who == null) return;
@@ -611,6 +639,7 @@ public class BattleManager : MonoBehaviour
         return null;
     }
 
+    // Victory -> back to the overworld; defeat -> death screen with Try Again / Restart Game
     private void EndBattle(bool playerWon)
     {
         battleEnded = true;
@@ -683,6 +712,7 @@ public class BattleManager : MonoBehaviour
         deathScreen.SetActive(false);
     }
 
+    // "Try Again": restart this same fight at full HP
     public void OnRetryBattleClicked()
     {
         if (deathScreen != null) deathScreen.SetActive(false);
@@ -697,6 +727,7 @@ public class BattleManager : MonoBehaviour
         StartCoroutine(IntroRoutine());
     }
 
+    // "Restart Game": reload the first scene in Build Settings (the overworld) from scratch
     public void OnRestartGameClicked()
     {
         Time.timeScale = 1f;
