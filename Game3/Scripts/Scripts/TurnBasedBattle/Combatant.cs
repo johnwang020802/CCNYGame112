@@ -39,10 +39,28 @@ public abstract class Combatant : MonoBehaviour
         isDefending = true;
     }
 
-    public virtual void TakeDamage(int amount)
+    public bool IsDefending => isDefending;
+
+    public void SetName(string newName)
     {
-        int finalDamage = isDefending ? Mathf.RoundToInt(amount * 0.5f) : amount;
+        if (!string.IsNullOrEmpty(newName)) combatantName = newName;
+        UpdateUI();
+    }
+
+    /// <summary>Applies damage and returns how much was actually taken.</summary>
+    public virtual int TakeDamage(int amount, bool ignoreDefense = false)
+    {
+        int finalDamage = (isDefending && !ignoreDefense) ? Mathf.RoundToInt(amount * 0.5f) : amount;
         currentHP = Mathf.Max(0, currentHP - finalDamage);
+        UpdateUI();
+        return finalDamage;
+    }
+
+    /// <summary>Back to full health (used when retrying a battle).</summary>
+    public virtual void ResetHP()
+    {
+        currentHP = maxHP;
+        isDefending = false;
         UpdateUI();
     }
 
