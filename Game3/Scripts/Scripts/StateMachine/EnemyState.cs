@@ -28,7 +28,7 @@ public class EnemyIdleState : EnemyState
         timer = monster.IdleDuration;
         if (monster.Anim != null)
         {
-            monster.Anim.SetFloat("Speed", 0f);
+            monster.Anim.SafeSetFloat("Speed", 0f);
         }
     }
 
@@ -60,7 +60,7 @@ public class EnemyPatrolState : EnemyState
         targetPoint = monster.GetRandomPatrolPoint();
         if (monster.Anim != null)
         {
-            monster.Anim.SetFloat("Speed", 1f);
+            monster.Anim.SafeSetFloat("Speed", 1f);
         }
     }
 
@@ -94,7 +94,7 @@ public class EnemyChaseState : EnemyState
     {
         if (monster.Anim != null)
         {
-            monster.Anim.SetFloat("Speed", 2f);
+            monster.Anim.SafeSetFloat("Speed", 2f);
         }
     }
 
