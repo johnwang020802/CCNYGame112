@@ -1,5 +1,9 @@
 using UnityEngine;
 
+/// <summary>
+/// Base class for the overworld monster AI states. Each state gets the monster it
+/// controls and the state machine, so it can tell the monster what to do and switch states.
+/// </summary>
 public abstract class EnemyState : IState
 {
     protected OverworldMonster monster;
@@ -16,6 +20,10 @@ public abstract class EnemyState : IState
     public virtual void Exit() { }
 }
 
+/// <summary>
+/// IDLE: stand still for a short time, then go for a walk.
+/// Switches to Chase immediately if the player comes close.
+/// </summary>
 public class EnemyIdleState : EnemyState
 {
     private float timer;
@@ -25,10 +33,10 @@ public class EnemyIdleState : EnemyState
 
     public override void Enter()
     {
-        timer = monster.IdleDuration;
+        timer = monster.IdleDuration; // how long to wait before patrolling
         if (monster.Anim != null)
         {
-            monster.Anim.SafeSetFloat("Speed", 0f);
+            monster.Anim.SafeSetFloat("Speed", 0f); // standing animation
         }
     }
 
@@ -48,6 +56,10 @@ public class EnemyIdleState : EnemyState
     }
 }
 
+/// <summary>
+/// PATROL: walk to a random point near the spawn area, then go back to Idle.
+/// Switches to Chase if the player comes close.
+/// </summary>
 public class EnemyPatrolState : EnemyState
 {
     private Vector3 targetPoint;
@@ -60,7 +72,7 @@ public class EnemyPatrolState : EnemyState
         targetPoint = monster.GetRandomPatrolPoint();
         if (monster.Anim != null)
         {
-            monster.Anim.SafeSetFloat("Speed", 1f);
+            monster.Anim.SafeSetFloat("Speed", 1f); // walking animation
         }
     }
 
@@ -73,8 +85,9 @@ public class EnemyPatrolState : EnemyState
         }
 
         Vector3 toTarget = targetPoint - monster.transform.position;
-        toTarget.y = 0f;
+        toTarget.y = 0f; // ignore height so slopes don't matter
 
+        // Close enough to the patrol point: rest for a bit
         if (toTarget.magnitude < 0.5f)
         {
             stateMachine.ChangeState(monster.IdleState);
@@ -85,6 +98,10 @@ public class EnemyPatrolState : EnemyState
     }
 }
 
+/// <summary>
+/// CHASE: run straight at the player. Starts a battle when close enough, and gives up
+/// (back to Idle) if the player gets away (a little beyond detection range).
+/// </summary>
 public class EnemyChaseState : EnemyState
 {
     public EnemyChaseState(OverworldMonster monster, StateMachine stateMachine)
@@ -94,18 +111,20 @@ public class EnemyChaseState : EnemyState
     {
         if (monster.Anim != null)
         {
-            monster.Anim.SafeSetFloat("Speed", 2f);
+            monster.Anim.SafeSetFloat("Speed", 2f); // running animation
         }
     }
 
     public override void Update()
     {
+        // Caught the player: start the battle
         if (monster.IsPlayerInRange(monster.EncounterRange))
         {
             monster.OnInteract(monster.PlayerTransform.gameObject);
             return;
         }
 
+        // Player escaped (25% extra range so it doesn't flicker between states at the edge)
         if (!monster.IsPlayerInRange(monster.DetectionRange * 1.25f))
         {
             stateMachine.ChangeState(monster.IdleState);
